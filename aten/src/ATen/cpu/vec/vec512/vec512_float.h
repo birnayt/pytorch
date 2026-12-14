@@ -375,6 +375,7 @@ class Vectorized<float> {
     // mask for the boundary condition
     auto min_mask = _mm512_cmp_ps_mask(values, vec_ln_flt_min, _CMP_LT_OS);
     auto max_mask = _mm512_cmp_ps_mask(values, vec_ln_flt_max, _CMP_GT_OS);
+    auto nan_mask = _mm512_cmp_ps_mask(values, values, _CMP_UNORD_Q);
 
     // transformation with log2(e)
     auto vec_src = _mm512_mul_ps(values, vec_exp_log2ef);
@@ -396,8 +397,9 @@ class Vectorized<float> {
     // boundary condition, larger than the max -> +oo
     casted_integer =
         _mm512_mask_mov_epi32(casted_integer, max_mask, vec_infinity);
-    // final interpretation to float
-    return _mm512_castsi512_ps(casted_integer);
+    // preserve NaN (quieting sNaNs); cvttps_epi32(NaN) gives 0x80000000 (-0.0f)
+    return _mm512_mask_add_ps(
+        _mm512_castsi512_ps(casted_integer), nan_mask, values, values);
   }
   Vectorized<float> exp_u20() const {
     // A faster version of exp, within 2 ULP

@@ -316,6 +316,7 @@ class Vectorized<float> {
         _mm256_cmp_ps(values, vec_ln_flt_min, _CMP_LT_OS); // x < min
     __m256 mask_too_large =
         _mm256_cmp_ps(values, vec_ln_flt_max, _CMP_GT_OS); // x > max
+    __m256 mask_nan = _mm256_cmp_ps(values, values, _CMP_UNORD_Q); // isnan(x)
 
     // transformation with log2(e)
     auto vec_src = _mm256_mul_ps(values, vec_exp_log2ef);
@@ -338,6 +339,8 @@ class Vectorized<float> {
     result = _mm256_blendv_ps(result, zero, mask_too_small);
     // Set to +inf where x > ln(FLT_MAX)
     result = _mm256_blendv_ps(result, vec_inf, mask_too_large);
+    // Preserve NaN (quieting sNaNs); cvttps_epi32(NaN) gives 0x80000000 (-0.0f)
+    result = _mm256_blendv_ps(result, _mm256_add_ps(values, values), mask_nan);
     // final interpretation to float
     return result;
   }

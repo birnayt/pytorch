@@ -685,6 +685,41 @@ namespace {
                     EXPECT_EQ(out[i] == 0, rounded == 0) << "x=" << in[i];
                 }
             }
+
+            // fexp_u20 must propagate NaN (including sNaN) rather than
+            // returning -0.0f via cvttps_epi32(NaN) = 0x80000000.
+            const VT fexp_inputs[] = {
+                std::numeric_limits<VT>::quiet_NaN(),
+                -std::numeric_limits<VT>::quiet_NaN(),
+                std::numeric_limits<VT>::signaling_NaN(),
+                -std::numeric_limits<VT>::infinity(),
+                std::numeric_limits<VT>::infinity(),
+                VT(-200.0),
+                VT(100.0),
+                VT(0.0),
+                VT(1.0),
+            };
+            constexpr size_t num_fexp = std::size(fexp_inputs);
+            for (size_t base = 0; base < num_fexp; base += vec::size()) {
+              for (const auto i : c10::irange(vec::size())) {
+                in[i] = fexp_inputs[(base + i) % num_fexp];
+              }
+              vec::loadu(in).fexp_u20().store(out);
+              for (const auto i : c10::irange(vec::size())) {
+                if (std::isnan(in[i])) {
+                  EXPECT_TRUE(std::isnan(out[i]))
+                      << "fexp_u20(NaN) returned " << out[i];
+                } else if (in[i] < VT(-110.0f)) {
+                  EXPECT_EQ(out[i], VT(0.0)) << "x=" << in[i];
+                } else if (in[i] > VT(88.72f)) {
+                  EXPECT_TRUE(std::isinf(out[i]) && out[i] > VT(0.0))
+                      << "x=" << in[i];
+                } else {
+                  EXPECT_NEAR(out[i], std::exp(in[i]), VT(1e-3))
+                      << "x=" << in[i];
+                }
+              }
+            }
         }
     }
     TYPED_TEST(ErrorFunctions, Erf) {
