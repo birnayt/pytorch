@@ -301,7 +301,8 @@ class Vectorized<float> {
         _mm256_castsi256_ps(_mm256_set1_epi32(0xc2aeac50));
     const __m256 vec_ln_flt_max =
         _mm256_castsi256_ps(_mm256_set1_epi32(0x42b17218));
-    const __m256 vec_inf = _mm256_set1_ps(INFINITY);
+    const __m256 vec_inf =
+        _mm256_castsi256_ps(_mm256_set1_epi32(0x7f800000));
     const __m256 zero = _mm256_setzero_ps();
 
     // exp(x) = 2**(x * log2(e))
